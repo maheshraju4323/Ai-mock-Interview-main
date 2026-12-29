@@ -6,6 +6,7 @@ import { createChatSession } from "@/utils/GeminiAIModal";
 import { rateLimit } from "@/utils/rateLimit";
 import { v4 as uuidv4 } from "uuid";
 import { awardPoints } from "@/utils/points";
+import { DIFFICULTY_LEVELS, buildInterviewPrompt } from "@/utils/interviewPrompt";
 
 // POST /api/interviews — generate questions via Gemini and save interview
 export async function POST(request) {
@@ -26,7 +27,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { jobPosition, jobDesc, jobExperience, branch, interviewType } = body;
+    const { jobPosition, jobDesc, jobExperience, branch, interviewType, difficulty } = body;
 
     // Validate
     if (!jobPosition?.trim() || !jobDesc?.trim() || !jobExperience?.trim()) {
@@ -40,6 +41,15 @@ export async function POST(request) {
       );
     }
 
+    const requestedDifficulty = (difficulty || "").trim();
+    if (requestedDifficulty && !DIFFICULTY_LEVELS.includes(requestedDifficulty)) {
+      return NextResponse.json(
+        { error: "Difficulty must be Beginner, Intermediate, or Advanced" },
+        { status: 400 }
+      );
+    }
+    const selectedDifficulty = requestedDifficulty || "Intermediate";
+
     // Sanitize
     const sanitize = (str) =>
       str.replace(/[<>{}]/g, "").trim().substring(0, 500);
@@ -49,35 +59,15 @@ export async function POST(request) {
     const selectedBranch = (branch || "").trim().substring(0, 50);
     const selectedType = (interviewType || "").trim().substring(0, 50);
 
-    // Build a context-aware prompt based on branch + interview type
-    const focusArea = buildFocusArea(selectedBranch, selectedType);
-    const tone = selectedType === "HR"
-      ? "Generate HR interview questions focused on the candidate's background, skills, experience, communication, teamwork, and culture fit for the selected branch and job role."
-      : selectedType === "Behavioral"
-      ? "Generate behavioral interview questions (STAR-format style) focused on past experiences, problem solving, leadership, teamwork, adaptability, and soft skills relevant to the selected branch and job role."
-      : "Generate technical interview questions.";
-
-    // Generate questions with Gemini
-    const prompt = `Generate 5 interview questions and answers for:
-Job Position: ${position}
-Job Description: ${description}
-Years of Experience: ${experience}
-Selected Branch: ${selectedBranch || "Not specified"}
-Interview Type: ${selectedType || "Technical"}
-
-${focusArea}
-
-${tone}
-
-Please provide a valid JSON array with this exact format:
-[
-  {
-    "Question": "Your interview question here?",
-    "Answer": "Your detailed answer here."
-  }
-]
-
-Keep questions professional and relevant to the selected branch, interview type, and job requirements.`;
+    // Build a context-aware prompt based on branch, interview type, and difficulty
+    const prompt = buildInterviewPrompt({
+      position,
+      description,
+      experience,
+      branch: selectedBranch,
+      type: selectedType,
+      difficulty: selectedDifficulty,
+    });
 
     const session = createChatSession();
     const aiResult = await session.sendMessage(prompt);
@@ -131,6 +121,7 @@ Keep questions professional and relevant to the selected branch, interview type,
       createdAt,
       branch: selectedBranch || null,
       interviewType: selectedType || null,
+      difficulty: selectedDifficulty,
     });
 
     const userName =
@@ -150,25 +141,4 @@ Keep questions professional and relevant to the selected branch, interview type,
       { status: 500 }
     );
   }
-}
-
-// Build the subject focus area based on the selected branch and interview type.
-function buildFocusArea(branch, type) {
-  const b = (branch || "").toLowerCase();
-  const t = (type || "").toLowerCase();
-
-  if (t === "hr" || t === "behavioral") {
-    return "Focus the questions on general professional competencies, soft skills, and the candidate's fit for the job role rather than deep technical details.";
-  }
-
-  if (b.includes("ece")) {
-    return "Focus on Electronics and Communication Engineering topics: Digital Electronics, Analog Electronics, Communication Systems, Microprocessors, Embedded Systems, Signals and Systems, and the selected job role if provided.";
-  }
-
-  if (b.includes("mech")) {
-    return "Focus on Mechanical Engineering topics: Thermodynamics, Manufacturing, Machine Design, Fluid Mechanics, Strength of Materials, and the selected job role if provided.";
-  }
-
-  // Default: Computer Science / Software Engineering
-  return "Focus on Computer Science topics: Programming, Data Structures, Algorithms, DBMS, Operating Systems, Computer Networks, and the selected job role and tech stack.";
 }

@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState, useMemo } from "react";
-import { ChevronDown, Trophy, Star, ArrowLeft, MessageSquare } from "lucide-react";
+import { ChevronDown, Trophy, Star, ArrowLeft, MessageSquare, Gauge } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 const Feedback = ({ params }) => {
   const router = useRouter();
   const [feedbackList, setFeedbackList] = useState([]);
+  const [interviewMeta, setInterviewMeta] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -19,10 +20,16 @@ const Feedback = ({ params }) => {
 
   const fetchFeedback = async () => {
     try {
-      const res = await fetch(`/api/interviews/${params.interviewId}/feedback`);
+      const [res, metaRes] = await Promise.all([
+        fetch(`/api/interviews/${params.interviewId}/feedback`),
+        fetch(`/api/interviews/${params.interviewId}`),
+      ]);
       if (!res.ok) throw new Error("Failed to fetch feedback");
       const data = await res.json();
       setFeedbackList(data);
+      if (metaRes.ok) {
+        setInterviewMeta(await metaRes.json());
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -103,6 +110,14 @@ const Feedback = ({ params }) => {
             <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
               Based on {feedbackList.length} question{feedbackList.length !== 1 ? "s" : ""}
             </p>
+            {interviewMeta?.difficulty && (
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-500/20">
+                  <Gauge className="w-3.5 h-3.5" />
+                  Difficulty: {interviewMeta.difficulty}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Question Breakdown */}

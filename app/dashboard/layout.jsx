@@ -1,9 +1,8 @@
 "use client";
-import React, { createContext, useState } from "react";
+import React, { useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import Header from "./_components/Header";
-
-export const WebCamContext = createContext();
+import { WebCamContext } from "./_components/WebCamContext";
 
 const DashboardLayout = ({ children }) => {
   const [webCamEnabled, setWebCamEnabled] = useState(false);

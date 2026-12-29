@@ -12,7 +12,8 @@ export const MockInterview = pgTable('mockInterview', {
     createdAt: varchar('createdAt'),
     mockId: varchar('mockId').notNull(),
     branch: varchar('branch'),
-    interviewType: varchar('interviewType')
+    interviewType: varchar('interviewType'),
+    difficulty: varchar('difficulty')
 });
 
 export const Question = pgTable('question', {

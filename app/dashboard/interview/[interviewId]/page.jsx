@@ -1,10 +1,10 @@
 "use client";
-import { Lightbulb, WebcamIcon, Bot, Briefcase, FileText, Clock, Video, VideoOff } from "lucide-react";
+import { Lightbulb, WebcamIcon, Bot, Briefcase, FileText, Clock, Video, VideoOff, Gauge } from "lucide-react";
 import React, { useEffect, useState, useContext } from "react";
 import { Button } from "@/components/ui/button";
 import Webcam from "react-webcam";
 import Link from "next/link";
-import { WebCamContext } from "../../layout";
+import { WebCamContext } from "../../_components/WebCamContext";
 
 const Interview = ({ params }) => {
   const { webCamEnabled, setWebCamEnabled } = useContext(WebCamContext);
@@ -104,6 +104,15 @@ const Interview = ({ params }) => {
                   <div>
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Interview Type</p>
                     <p className="text-sm font-semibold text-slate-900 dark:text-white">{interviewData.interviewType}</p>
+                  </div>
+                </div>
+              )}
+              {interviewData.difficulty && (
+                <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800">
+                  <Gauge className="w-5 h-5 text-pink-500 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Difficulty Level</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{interviewData.difficulty}</p>
                   </div>
                 </div>
               )}

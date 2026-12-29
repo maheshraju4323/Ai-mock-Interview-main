@@ -11,8 +11,20 @@ import {
   Activity,
   Zap,
   Star,
+  Gauge,
 } from "lucide-react";
 import Link from "next/link";
+
+const difficultyClass = (difficulty) => {
+  switch (difficulty) {
+    case "Beginner":
+      return "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20";
+    case "Advanced":
+      return "bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-500/20";
+    default:
+      return "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-500/20";
+  }
+};
 
 const DEFAULT_STATS = {
   totalInterviews: 0,
@@ -266,6 +278,16 @@ const Performance = () => {
                           {interview.jobPosition}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{formatDate(interview.createdAt)}</p>
+                        {interview.difficulty && (
+                          <span
+                            className={`inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${difficultyClass(
+                              interview.difficulty
+                            )}`}
+                          >
+                            <Gauge className="w-2.5 h-2.5" />
+                            {interview.difficulty}
+                          </span>
+                        )}
                       </div>
                       <div className="shrink-0 flex items-center gap-1">
                         <Star className="w-4 h-4 text-amber-500 fill-amber-500" />

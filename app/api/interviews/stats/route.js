@@ -63,6 +63,7 @@ export async function GET() {
         mockId: i.mockId,
         jobPosition: i.jobPosition,
         createdAt: i.createdAt,
+        difficulty: i.difficulty,
         avgRating: avg,
         totalQuestions: interviewAnswers.length,
       };

@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import QuestionSection from "./_components/QuestionSection";
 import RecordAnswerSection from "./_components/RecordAnswerSection";
-import { ArrowLeft, ArrowRight, Flag } from "lucide-react";
+import { ArrowLeft, ArrowRight, Flag, Gauge } from "lucide-react";
 import Link from "next/link";
 
 const StartInterview = ({ params }) => {
@@ -62,6 +62,12 @@ const StartInterview = ({ params }) => {
           <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
             Question {activeQuestionIndex + 1} of {mockInterviewQuestion?.length}
           </span>
+          {interviewData?.difficulty && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-500/20">
+              <Gauge className="w-3 h-3" />
+              {interviewData.difficulty}
+            </span>
+          )}
         </div>
         <Link
           href={`/dashboard/interview/${params.interviewId}/feedback`}

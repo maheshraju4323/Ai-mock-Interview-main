@@ -21,10 +21,14 @@ import {
   UserCheck,
   Users2,
   Cpu,
+  Terminal,
   ArrowLeft,
   ArrowRight,
   Check,
   GraduationCap,
+  Sprout,
+  Gauge,
+  Flame,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -56,15 +60,77 @@ const INTERVIEW_TYPES = [
   { id: "Technical", title: "Technical Interview", icon: Cpu, desc: "Role-specific technical and subject questions" },
   { id: "HR", title: "HR Interview", icon: UserCheck, desc: "Skills, background, communication and culture fit" },
   { id: "Behavioral", title: "Behavioral Interview", icon: Users2, desc: "Past experiences, problem solving and teamwork" },
+  { id: "Coding", title: "Coding Interview", icon: Terminal, desc: "Coding challenges, algorithms, debugging and optimization" },
 ];
 
 const STEPS = ["Branch", "Interview Type", "Details"];
+
+const DIFFICULTY_LEVELS = [
+  {
+    id: "Beginner",
+    title: "Beginner",
+    icon: Sprout,
+    desc: "Basic concepts and fundamental questions for freshers and beginners",
+    color: "from-emerald-500 to-teal-500",
+    bg: "bg-emerald-50 dark:bg-emerald-500/10",
+    text: "text-emerald-600 dark:text-emerald-400",
+  },
+  {
+    id: "Intermediate",
+    title: "Intermediate",
+    icon: Gauge,
+    desc: "Moderate questions requiring practical knowledge and problem-solving",
+    color: "from-indigo-500 to-purple-600",
+    bg: "bg-indigo-50 dark:bg-indigo-500/10",
+    text: "text-indigo-600 dark:text-indigo-400",
+  },
+  {
+    id: "Advanced",
+    title: "Advanced",
+    icon: Flame,
+    desc: "Challenging questions with advanced concepts and complex problem-solving",
+    color: "from-purple-500 to-pink-600",
+    bg: "bg-purple-50 dark:bg-purple-500/10",
+    text: "text-purple-600 dark:text-purple-400",
+  },
+];
+
+// Suggested job roles shown for the selected branch. Users can still type any role.
+const JOB_ROLES = {
+  CSE: [
+    "Software Engineer",
+    "Full Stack Developer",
+    "Frontend Developer",
+    "Backend Developer",
+    "Data Analyst",
+    "Data Scientist",
+    "DevOps Engineer",
+    "QA Engineer",
+  ],
+  ECE: [
+    "Electronics Engineer",
+    "Embedded Systems Engineer",
+    "VLSI Design Engineer",
+    "Communication Engineer",
+    "IoT Engineer",
+    "RF Engineer",
+  ],
+  Mechanical: [
+    "Mechanical Design Engineer",
+    "Manufacturing Engineer",
+    "Production Engineer",
+    "Thermal Engineer",
+    "Automotive Engineer",
+    "CAD Engineer",
+  ],
+};
 
 const AddNewInterview = () => {
   const [openDialog, setOpenDialog] = useState(false);
   const [step, setStep] = useState(0);
   const [branch, setBranch] = useState("");
   const [interviewType, setInterviewType] = useState("");
+  const [difficulty, setDifficulty] = useState("");
   const [jobPosition, setJobPosition] = useState("");
   const [jobDesc, setJobDesc] = useState("");
   const [jobExperience, setJobExperience] = useState("");
@@ -76,6 +142,7 @@ const AddNewInterview = () => {
     setStep(0);
     setBranch("");
     setInterviewType("");
+    setDifficulty("");
     setJobPosition("");
     setJobDesc("");
     setJobExperience("");
@@ -90,7 +157,7 @@ const AddNewInterview = () => {
   const canContinue = () => {
     if (step === 0) return branch !== "";
     if (step === 1) return interviewType !== "";
-    return jobPosition.trim() !== "" && jobDesc.trim() !== "" && jobExperience.trim() !== "";
+    return jobPosition.trim() !== "" && jobDesc.trim() !== "" && jobExperience.trim() !== "" && difficulty !== "";
   };
 
   const goBack = () => {
@@ -107,7 +174,7 @@ const AddNewInterview = () => {
       const res = await fetch("/api/interviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobPosition, jobDesc, jobExperience, branch, interviewType }),
+        body: JSON.stringify({ jobPosition, jobDesc, jobExperience, branch, interviewType, difficulty }),
       });
 
       const data = await res.json();
@@ -178,7 +245,7 @@ const AddNewInterview = () => {
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">Choose Your Interview Type</h3>
             <p className="text-sm text-slate-500 dark:text-slate-400">Select the type of interview you want to practice</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {INTERVIEW_TYPES.map((t) => {
               const Icon = t.icon;
               const selected = interviewType === t.id;
@@ -228,6 +295,60 @@ const AddNewInterview = () => {
               Type: {interviewType}
             </span>
           )}
+          {difficulty && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-pink-50 dark:bg-pink-500/10 text-pink-600 dark:text-pink-400 text-xs font-semibold border border-pink-200 dark:border-pink-500/20">
+              <Gauge className="w-3.5 h-3.5" />
+              Difficulty: {difficulty}
+            </span>
+          )}
+        </div>
+
+        {/* Question Difficulty Level */}
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <Gauge className="w-4 h-4 text-slate-400" />
+            Question Difficulty Level
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {DIFFICULTY_LEVELS.map((level) => {
+              const Icon = level.icon;
+              const selected = difficulty === level.id;
+              return (
+                <button
+                  key={level.id}
+                  type="button"
+                  onClick={() => {
+                    setDifficulty(level.id);
+                    setError("");
+                  }}
+                  className={`relative text-left p-4 rounded-2xl border-2 transition-all duration-200 group ${
+                    selected
+                      ? "border-purple-500 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-500/15 dark:to-pink-500/10 shadow-lg shadow-purple-500/10"
+                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-purple-300 dark:hover:border-purple-500/40"
+                  }`}
+                >
+                  {selected && (
+                    <div className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full gradient-bg flex items-center justify-center">
+                      <Check className="w-3 h-3 text-white" />
+                    </div>
+                  )}
+                  <div
+                    className={`inline-flex items-center justify-center w-10 h-10 rounded-xl mb-3 transition-transform group-hover:scale-110 ${
+                      selected
+                        ? `bg-gradient-to-br ${level.color} text-white shadow-lg`
+                        : `${level.bg} ${level.text}`
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <h4 className="font-bold text-slate-900 dark:text-white">{level.title}</h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                    {level.desc}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -237,6 +358,7 @@ const AddNewInterview = () => {
           </label>
           <Input
             placeholder="e.g. Full Stack Developer"
+            list="role-suggestions"
             className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
             value={jobPosition}
             required
@@ -245,6 +367,14 @@ const AddNewInterview = () => {
               setError("");
             }}
           />
+          <datalist id="role-suggestions">
+            {(JOB_ROLES[branch] || []).map((role) => (
+              <option key={role} value={role} />
+            ))}
+          </datalist>
+          <p className="text-xs text-slate-400 dark:text-slate-500">
+            Choose a suggested {branch || "branch"} role or type your own.
+          </p>
         </div>
 
         <div className="space-y-2">
@@ -384,7 +514,7 @@ const AddNewInterview = () => {
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                   {step === 0 && "Pick your branch to get started"}
                   {step === 1 && "Choose the interview type"}
-                  {step === 2 && "Tell us about your target role"}
+                  {step === 2 && "Choose difficulty and tell us about your target role"}
                 </p>
               </div>
             </div>

@@ -4,7 +4,7 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from "rea
 import Webcam from "react-webcam";
 import { Mic, MicOff, Video, VideoOff, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
-import { WebCamContext } from "@/app/dashboard/layout";
+import { WebCamContext } from "@/app/dashboard/_components/WebCamContext";
 
 const RecordAnswerSection = ({
   mockInterviewQuestion,
