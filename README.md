@@ -201,6 +201,11 @@ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
 CLERK_SECRET_KEY=your_clerk_secret_key
 GEMINI_API_KEY=your_gemini_api_key
 DRIZZLE_DB_URL=your_neon_postgresql_connection_string
+EMAILJS_SERVICE_ID=your_emailjs_service_id
+EMAILJS_TEMPLATE_ID=your_emailjs_template_id
+EMAILJS_PUBLIC_KEY=your_emailjs_public_key
+EMAILJS_PRIVATE_KEY=your_emailjs_private_key
+CONTACT_RECEIVER_EMAIL=dmaheshraju8@gmail.com
 ```
 
 | Variable | Purpose |
@@ -209,8 +214,21 @@ DRIZZLE_DB_URL=your_neon_postgresql_connection_string
 | `CLERK_SECRET_KEY` | Clerk server key used by middleware and API routes. |
 | `GEMINI_API_KEY` | Google Gemini key for question generation, feedback, and transcription. |
 | `DRIZZLE_DB_URL` | Neon PostgreSQL connection string used by Drizzle ORM. |
+| `EMAILJS_SERVICE_ID` | EmailJS service ID used by the contact form API route (server-only). |
+| `EMAILJS_TEMPLATE_ID` | EmailJS template ID for contact form notifications (server-only). |
+| `EMAILJS_PUBLIC_KEY` | EmailJS public key used by the server-side REST API call. |
+| `EMAILJS_PRIVATE_KEY` | EmailJS private key (optional, sent as `accessToken` for server-side sends). |
+| `CONTACT_RECEIVER_EMAIL` | Optional receiver override; defaults to `dmaheshraju8@gmail.com`. |
 
-> `.env.local` is ignored by Git. Never commit environment files, API keys, passwords, or Clerk secrets.
+> `.env.local` is ignored by Git. Never commit environment files, API keys, passwords, or Clerk secrets. EmailJS variables are only read inside `app/api/newsletter/route.js` and are never exposed to the browser.
+
+### Contact form email setup (EmailJS)
+
+1. Create a free account at [emailjs.com](https://www.emailjs.com) and connect an email service (for example Gmail) in **Email Services**; copy its **Service ID** into `EMAILJS_SERVICE_ID`.
+2. Create an email template in **Email Templates** with **To Email** set to `{{to_email}}` (or `dmaheshraju8@gmail.com`), **Reply To** set to `{{reply_to}}`, and body content using `{{name}}`, `{{email}}`, `{{subject}}`, and `{{message}}`. Copy its **Template ID** into `EMAILJS_TEMPLATE_ID`.
+3. Copy the account **Public Key** into `EMAILJS_PUBLIC_KEY`, and the **Private Key** into `EMAILJS_PRIVATE_KEY` (needed if "Allow non-browser applications" / server-side sending is enabled in EmailJS).
+4. Set `CONTACT_RECEIVER_EMAIL=dmaheshraju8@gmail.com` (or omit it to use this default) and restart the dev/production server.
+5. Run `npm run db:push` once so the `newsletter` table includes the `newSubject` column.
 
 ### Database setup
 

@@ -166,6 +166,7 @@ export const Newsletter = pgTable('newsletter', {
     id: serial('id').primaryKey(),
     newName: varchar('newName'),
     newEmail: varchar('newEmail'),
+    newSubject: varchar('newSubject'),
     newMessage: text('newMessage'),
     createdAt: varchar('createdAt')
 });
