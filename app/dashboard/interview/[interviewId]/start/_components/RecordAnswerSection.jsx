@@ -2,9 +2,18 @@
 
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import Webcam from "react-webcam";
-import { Mic, MicOff, Video, VideoOff, LoaderCircle } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, LoaderCircle, Send, PenLine, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { WebCamContext } from "@/app/dashboard/_components/WebCamContext";
+
+const MIN_ANSWER_LENGTH = 10;
+
+const getRatingBadgeClass = (rating) => {
+  const r = Number(rating);
+  if (r >= 7) return "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300";
+  if (r >= 4) return "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300";
+  return "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300";
+};
 
 const RecordAnswerSection = ({
   mockInterviewQuestion,
@@ -14,43 +23,69 @@ const RecordAnswerSection = ({
   const [userAnswer, setUserAnswer] = useState("");
   const [loading, setLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [evaluation, setEvaluation] = useState(null);
+  const [error, setError] = useState("");
   const { webCamEnabled, setWebCamEnabled } = useContext(WebCamContext);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
 
   useEffect(() => {
     setUserAnswer("");
+    setEvaluation(null);
+    setError("");
   }, [activeQuestionIndex]);
 
   const saveAnswer = useCallback(async (answer) => {
-    if (!answer || answer.trim().length <= 10) return;
-    if (!interviewData?.mockId || !mockInterviewQuestion?.[activeQuestionIndex]) return;
+    const trimmedAnswer = (answer || "").trim();
+    if (trimmedAnswer.length < MIN_ANSWER_LENGTH) {
+      setError(`Please write at least ${MIN_ANSWER_LENGTH} characters before submitting.`);
+      return null;
+    }
+    if (!interviewData?.mockId || !mockInterviewQuestion?.[activeQuestionIndex]) {
+      setError("Unable to submit your answer right now. Please try again.");
+      return null;
+    }
 
     try {
       setLoading(true);
+      setError("");
       const res = await fetch(`/api/interviews/${interviewData.mockId}/answer`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: mockInterviewQuestion[activeQuestionIndex].Question,
           correctAns: mockInterviewQuestion[activeQuestionIndex].Answer,
-          userAns: answer,
+          userAns: trimmedAnswer,
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json();
         throw new Error(data.error || "Failed to save answer");
       }
 
-      toast.success("Answer recorded successfully!");
+      setEvaluation({
+        rating: data.rating,
+        feedback: data.feedback,
+      });
+      toast.success("Answer submitted successfully!");
       setUserAnswer("");
+      return data;
     } catch (err) {
-      toast.error(err.message || "An error occurred while saving your answer.");
+      const message = err.message || "An error occurred while saving your answer.";
+      setError(message);
+      toast.error(message);
+      return null;
     } finally {
       setLoading(false);
     }
   }, [activeQuestionIndex, interviewData, mockInterviewQuestion]);
+
+  const handleSubmitAnswer = async (e) => {
+    e.preventDefault();
+    if (loading || isRecording) return;
+    await saveAnswer(userAnswer);
+  };
 
   const transcribeAudio = useCallback(async (audioBlob) => {
     try {
@@ -130,13 +165,77 @@ const RecordAnswerSection = ({
         )}
       </div>
 
-      {userAnswer && (
-        <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-          <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
-            Your Answer
+      {/* Text-based answer mode */}
+      <form onSubmit={handleSubmitAnswer} className="space-y-3">
+        <div className="flex items-center justify-between">
+          <label
+            htmlFor="typed-answer"
+            className="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider"
+          >
+            <PenLine className="w-4 h-4 text-indigo-500" />
+            Type Your Answer
+          </label>
+          <span className="text-xs text-slate-400 dark:text-slate-500">
+            {userAnswer.trim().length} characters
+          </span>
+        </div>
+        <textarea
+          id="typed-answer"
+          value={userAnswer}
+          onChange={(e) => {
+            setUserAnswer(e.target.value);
+            if (error) setError("");
+          }}
+          placeholder="Type your answer here... You can edit it before submitting."
+          rows={7}
+          maxLength={5000}
+          disabled={loading || isRecording}
+          className="w-full min-h-[170px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-60"
+        />
+        <p className="text-xs text-slate-400 dark:text-slate-500">
+          Minimum {MIN_ANSWER_LENGTH} characters. You can edit your answer before submitting.
+        </p>
+        {error && (
+          <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            {error}
           </p>
-          <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-            {userAnswer}
+        )}
+        <button
+          type="submit"
+          disabled={loading || isRecording}
+          className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold gradient-bg text-white shadow-lg shadow-indigo-500/20 hover:shadow-xl hover:shadow-indigo-500/30 hover:scale-[1.02] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+        >
+          {loading ? (
+            <>
+              <LoaderCircle className="w-4 h-4 animate-spin" />
+              Evaluating...
+            </>
+          ) : (
+            <>
+              <Send className="w-4 h-4" />
+              Submit Answer
+            </>
+          )}
+        </button>
+      </form>
+
+      {evaluation && (
+        <div className="p-4 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+              <CheckCircle2 className="w-4 h-4" />
+              Evaluation Result
+            </p>
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${getRatingBadgeClass(
+                evaluation.rating
+              )}`}
+            >
+              {evaluation.rating}/10
+            </span>
+          </div>
+          <p className="text-sm text-indigo-700 dark:text-indigo-300 leading-relaxed whitespace-pre-line">
+            {evaluation.feedback}
           </p>
         </div>
       )}

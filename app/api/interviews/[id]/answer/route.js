@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/utils/db";
-import { UserAnswer } from "@/utils/schema";
+import { MockInterview, UserAnswer } from "@/utils/schema";
 import { sendMessageWithRetry } from "@/utils/GeminiAIModal";
 import { rateLimit } from "@/utils/rateLimit";
 import { awardPoints } from "@/utils/points";
+import { eq } from "drizzle-orm";
 
 // POST /api/interviews/[id]/answer — evaluate answer with Gemini and save to DB
 export async function POST(request, { params }) {
@@ -13,6 +14,11 @@ export async function POST(request, { params }) {
     const user = await currentUser();
     if (!userId || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const userEmail = user.primaryEmailAddress?.emailAddress ?? "";
+    if (!userEmail) {
+      return NextResponse.json({ error: "User email not found" }, { status: 400 });
     }
 
     // Rate limit: 30 answers per 5 minutes per user
@@ -25,19 +31,38 @@ export async function POST(request, { params }) {
     }
 
     const { id } = params;
+    if (!id) {
+      return NextResponse.json({ error: "Interview ID is required" }, { status: 400 });
+    }
+
     const body = await request.json();
     const { question, correctAns, userAns } = body;
 
-    if (!question || !userAns) {
+    if (!question || typeof userAns !== "string" || !userAns.trim()) {
       return NextResponse.json({ error: "question and userAns are required" }, { status: 400 });
     }
 
+    // Ensure the interview exists and belongs to the signed-in user.
+    const interview = await db
+      .select()
+      .from(MockInterview)
+      .where(eq(MockInterview.mockId, id));
+
+    if (!interview || interview.length === 0) {
+      return NextResponse.json({ error: "Interview not found" }, { status: 404 });
+    }
+    if (interview[0].createdBy !== userEmail) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const writtenAnswer = userAns.trim();
+
     // Build Gemini feedback prompt
     const feedbackPrompt = `Question: ${question}
-User Answer: ${userAns}
+User Answer: ${writtenAnswer}
 
 Evaluate the user's answer for the given interview question.
-Provide a rating out of 10 and feedback (3-5 lines) for improvement.
+Provide a rating out of 10 and 3-5 lines of constructive feedback for improvement.
 Respond in this exact JSON format:
 {
   "rating": 7,
@@ -62,16 +87,21 @@ Respond in this exact JSON format:
       );
     }
 
-    const userEmail = user.primaryEmailAddress?.emailAddress ?? "";
+    const parsedRating = parseFloat(String(feedbackJson?.rating ?? ""));
+    const rating = Number.isFinite(parsedRating)
+      ? Math.min(10, Math.max(0, parsedRating))
+      : 0;
+    const feedbackText = String(feedbackJson?.feedback ?? "").trim();
+
     const createdAt = new Date().toISOString().split("T")[0];
 
     await db.insert(UserAnswer).values({
       mockIdRef: id,
       question,
       correctAns: correctAns ?? "",
-      userAns,
-      feedback: feedbackJson?.feedback ?? "",
-      rating: String(feedbackJson?.rating ?? "0"),
+      userAns: writtenAnswer,
+      feedback: feedbackText,
+      rating: String(rating),
       userEmail,
       createdAt,
     });
@@ -85,13 +115,13 @@ Respond in this exact JSON format:
 
     await awardPoints(userId, userName, "question_completed", question.substring(0, 50));
 
-    if (Number(feedbackJson?.rating || 0) >= 5) {
+    if (rating >= 5) {
       await awardPoints(userId, userName, "correct_answer", question.substring(0, 50));
     }
 
     return NextResponse.json({
-      feedback: feedbackJson.feedback,
-      rating: feedbackJson.rating,
+      feedback: feedbackText,
+      rating,
     });
   } catch (error) {
     console.error("[POST /api/interviews/[id]/answer]", error);
