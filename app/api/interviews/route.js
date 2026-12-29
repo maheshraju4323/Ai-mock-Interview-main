@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/utils/db";
 import { MockInterview } from "@/utils/schema";
-import { createChatSession } from "@/utils/GeminiAIModal";
+import { sendMessageWithRetry } from "@/utils/GeminiAIModal";
 import { rateLimit } from "@/utils/rateLimit";
 import { v4 as uuidv4 } from "uuid";
 import { awardPoints } from "@/utils/points";
@@ -69,8 +69,7 @@ export async function POST(request) {
       difficulty: selectedDifficulty,
     });
 
-    const session = createChatSession();
-    const aiResult = await session.sendMessage(prompt);
+    const aiResult = await sendMessageWithRetry(prompt);
     let responseText = aiResult.response.text();
 
     // Clean and validate JSON
@@ -136,6 +135,16 @@ export async function POST(request) {
     return NextResponse.json({ mockId }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/interviews]", error);
+    const status = Number(error?.status ?? error?.statusCode);
+    if (
+      [429, 502, 503, 504].includes(status) ||
+      /Service Unavailable|high demand|overloaded/i.test(error?.message || "")
+    ) {
+      return NextResponse.json(
+        { error: "The AI service is temporarily busy. Please try again in a moment." },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: "Failed to create interview. Please try again." },
       { status: 500 }

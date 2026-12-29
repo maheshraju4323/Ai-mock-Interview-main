@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { generateContentWithRetry } from "@/utils/GeminiAIModal";
 
 // POST /api/transcribe — transcribe audio blob via Gemini multimodal
 export async function POST(request) {
@@ -21,10 +21,7 @@ export async function POST(request) {
     const arrayBuffer = await audioFile.arrayBuffer();
     const base64Audio = Buffer.from(arrayBuffer).toString("base64");
 
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash-lite" });
-
-    const result = await model.generateContent([
+    const result = await generateContentWithRetry([
       "Transcribe the following audio accurately. Return only the transcribed text with no additional commentary.",
       { inlineData: { data: base64Audio, mimeType: "audio/webm" } },
     ]);

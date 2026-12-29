@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/utils/db";
 import { UserAnswer } from "@/utils/schema";
-import { createChatSession } from "@/utils/GeminiAIModal";
+import { sendMessageWithRetry } from "@/utils/GeminiAIModal";
 import { rateLimit } from "@/utils/rateLimit";
 import { awardPoints } from "@/utils/points";
 
@@ -44,8 +44,7 @@ Respond in this exact JSON format:
   "feedback": "Your feedback here."
 }`;
 
-    const session = createChatSession();
-    const aiResult = await session.sendMessage(feedbackPrompt);
+    const aiResult = await sendMessageWithRetry(feedbackPrompt);
     let responseText = aiResult.response.text();
 
     const cleanedResponse = responseText
@@ -96,6 +95,16 @@ Respond in this exact JSON format:
     });
   } catch (error) {
     console.error("[POST /api/interviews/[id]/answer]", error);
+    const status = Number(error?.status ?? error?.statusCode);
+    if (
+      [429, 502, 503, 504].includes(status) ||
+      /Service Unavailable|high demand|overloaded/i.test(error?.message || "")
+    ) {
+      return NextResponse.json(
+        { error: "The AI service is temporarily busy. Please try again in a moment." },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
